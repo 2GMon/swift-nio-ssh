@@ -295,6 +295,20 @@ public enum SSHChannelRequestEvent: Sendable {
         }
     }
 
+    /// Requests that the server forward ssh-agent traffic for this session channel.
+    ///
+    /// OpenSSH extension "auth-agent-req@openssh.com". Sent on a session channel before
+    /// `exec` / `shell` to opt into agent forwarding. The server replies with
+    /// `SSH_MSG_CHANNEL_SUCCESS` (or `FAILURE`) if `wantReply` is true; afterwards the server
+    /// may open ``SSHChannelType/agentForwarding`` channels back to the client.
+    public struct AgentForwardingRequest: Hashable, Sendable {
+        public var wantReply: Bool
+
+        public init(wantReply: Bool = true) {
+            self.wantReply = wantReply
+        }
+    }
+
     /// Delivers a signal to the remote process.
     public struct SignalRequest: Hashable, Sendable {
         /// Whether a reply to this request is desired.
@@ -350,6 +364,8 @@ extension SSHChannelRequestEvent {
             return LocalFlowControlRequest(clientCanDo: clientCanDo)
         case .signal(let signalName):
             return SignalRequest(signal: signalName)
+        case .agentForwardingRequest:
+            return AgentForwardingRequest(wantReply: message.wantReply)
         case .unknown:
             return nil
         }
@@ -436,6 +452,15 @@ extension SSHMessage {
         let message = SSHMessage.ChannelRequestMessage(
             recipientChannel: recipientChannel,
             type: .subsystem(event.subsystem),
+            wantReply: event.wantReply
+        )
+        self = .channelRequest(message)
+    }
+
+    init(_ event: SSHChannelRequestEvent.AgentForwardingRequest, recipientChannel: UInt32) {
+        let message = SSHMessage.ChannelRequestMessage(
+            recipientChannel: recipientChannel,
+            type: .agentForwardingRequest,
             wantReply: event.wantReply
         )
         self = .channelRequest(message)

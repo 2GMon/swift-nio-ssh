@@ -321,6 +321,9 @@ extension SSHMessage {
             case windowChange(WindowChange)
             case xonXoff(Bool)
             case signal(String)
+            // OpenSSH extension: session-level "please forward my ssh-agent" request.
+            // No payload beyond want_reply; server replies with SSH_MSG_CHANNEL_SUCCESS/FAILURE.
+            case agentForwardingRequest
             case unknown
         }
 
@@ -1133,6 +1136,8 @@ extension ByteBuffer {
                     return nil
                 }
                 type = .signal(signalName)
+            case "auth-agent-req@openssh.com":
+                type = .agentForwardingRequest
             default:
                 type = .unknown
             }
@@ -1583,6 +1588,8 @@ extension ByteBuffer {
             writtenBytes += self.writeSSHString("xon-xoff".utf8)
         case .signal:
             writtenBytes += self.writeSSHString("signal".utf8)
+        case .agentForwardingRequest:
+            writtenBytes += self.writeSSHString("auth-agent-req@openssh.com".utf8)
         case .unknown:
             preconditionFailure()
         }
@@ -1622,6 +1629,9 @@ extension ByteBuffer {
             writtenBytes += self.writeSSHBoolean(clientCanDo)
         case .signal(let name):
             writtenBytes += self.writeSSHString(name.utf8)
+        case .agentForwardingRequest:
+            // No payload beyond want_reply.
+            break
         case .unknown:
             preconditionFailure()
         }
