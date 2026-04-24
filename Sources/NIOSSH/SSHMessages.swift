@@ -221,6 +221,8 @@ extension SSHMessage {
             case session
             case forwardedTCPIP(ForwardedTCPIP)
             case directTCPIP(DirectTCPIP)
+            // OpenSSH extension: ssh-agent forwarding. No type-specific fields.
+            case agentForwarding
         }
 
         struct ForwardedTCPIP: Equatable {
@@ -902,6 +904,10 @@ extension ByteBuffer {
                     )
                 )
 
+            case "auth-agent@openssh.com":
+                // OpenSSH agent forwarding channel: no extra channel-open fields.
+                type = .agentForwarding
+
             default:
                 throw NIOSSHError.unknownPacketType(diagnostic: "Channel request with \(typeRawValue)")
             }
@@ -1454,6 +1460,9 @@ extension ByteBuffer {
 
         case .directTCPIP:
             writtenBytes += self.writeSSHString("direct-tcpip".utf8)
+
+        case .agentForwarding:
+            writtenBytes += self.writeSSHString("auth-agent@openssh.com".utf8)
         }
 
         writtenBytes += self.writeInteger(message.senderChannel)
@@ -1477,6 +1486,9 @@ extension ByteBuffer {
             writtenBytes += self.writeInteger(UInt32(data.portToConnectTo))
             writtenBytes += self.writeSSHString((data.originatorAddress.ipAddress ?? "<nio-error>").utf8)
             writtenBytes += self.writeInteger(UInt32(data.originatorAddress.port ?? -1))
+
+        case .agentForwarding:
+            break
         }
 
         return writtenBytes
